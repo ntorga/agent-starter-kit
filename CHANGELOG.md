@@ -1,6 +1,9 @@
 # Changelog
 
 ```log
+1.0.1 - 2026/12/10
+feat(skills): add floo-deploy — deploy and run web apps on Floo through its remote MCP server
+
 1.0.0 - 2026/09/12
 feat(personas): add name frontmatter and rename shortDescription to description — schema 0.3.0
 fix(configure-cli): read persona description field — readPersonaDescription replaces readPersonaShortDescription

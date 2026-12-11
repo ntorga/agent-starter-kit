@@ -17,6 +17,7 @@ Skills are collected intelligence on how to operate a specific tool — whether 
 - `context-maintenance/SKILL.md` — how to maintain .context.md files and docs/FEATURE-MAP.md as the project evolves
 - `contextualizer-self-review/SKILL.md` — TRACE self-review rubric — context generation quality gate
 - `dispatch/SKILL.md` — assembles sub-agent prompts with task brief and routes to the correct provider
+- `floo-deploy/SKILL.md` — deploy and run web apps on Floo through its remote MCP server (coder)
 - `grill/SKILL.md` — protocol that interviews the user in rounds over the Architect's design tree; three paths control depth
 - `plan-management/SKILL.md` — plan lifecycle: grill entry, grounding, artifact review, per-epic execution, revision
 - `loop-recovery/SKILL.md` — structured recovery and escalation for retry loops

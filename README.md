@@ -95,6 +95,7 @@ Skills codify procedures that personas reference. They answer "how to do X" so p
 - **context-maintenance** — schema and rules for `.context.md` files
 - **contextualizer-self-review** — TRACE self-review rubric — context generation quality gate
 - **dispatch** — how the Maestro assembles and sends work to personas
+- **floo-deploy** — deploy and run web apps on Floo through its remote MCP server
 - **grill** — protocol that interviews the user in rounds over the Architect's design tree
 - **plan-management** — plan lifecycle: grill entry, grounding, artifact review, per-epic execution, revision
 - **loop-recovery** — structured recovery and escalation for retry loops

@@ -1,68 +1,48 @@
 ---
 name: grill
-description: Protocol that interviews the user in rounds over the Architect's design tree. Three paths control depth. Produces plan.md, arch.md, impl.md.
-usedBy: [maestro]
-version: 0.2.1
-lastUpdated: 2026-09-12
+description: Settles design ambiguities whose wrong answer would require substantial refactoring or create a hard-to-reverse commitment.
+version: 1.0.0
+lastUpdated: 2026-12-13
 ---
 
 ## Purpose
 
-Reach shared understanding with the user before execution. The Architect owns the design tree — the decisions the feature must settle, mapped with dependencies, pruned by path, ranked by impact. You work the frontier in rounds: ask up to 5 frontier questions, wait for the user's answers, transcribe the settled decisions into the artifacts. After the user confirms, execution is autonomous. The user is bothered in rounds, not on every micro-delivery.
+Settle open design decisions whose wrong answer would require substantial refactoring or commit the project to a hard-to-reverse contract. The main agent conducts the interview and turns the answers into an actionable brief.
 
 ## Procedure
 
-The path determines which branches the tree explores. Step 1 resolves it from long-term memory, or asks the user when none is recorded:
+1. **Check the cost of a wrong answer.** For each ambiguity, name the concrete consequence of choosing incorrectly and why the correction would be costly. Ask only when the choice would require substantial refactoring or create a hard-to-reverse commitment in architecture, ownership, data, or public contracts. Request size and feature count alone do not trigger an interview. Decide reversible naming, helper structure, style, tool choices, and routine edge cases from the conversation and project context. Use direct clarification for a single consequential missing fact. In a non-interactive assignment, perform only the assigned research or question preparation and return it to the main agent; do not conduct the interview or dispatch another agent.
 
-- **Beginner** — business questions only. The Architect infers architecture from the maintenance, lightweight, and safe principles (KISS, single responsibility, safe boundaries — `rules/code/general.md`). Ceiling: 30 business questions.
-- **Tinkerer** — business and architecture questions. Ceiling: 30 business, 10 architecture.
-- **Pro** — business, architecture, and implementation questions. Ceiling: 100 questions per branch.
+2. **Navigate before reading sources.** Read the conversation and existing `.context.md` files from the project root toward the affected directories. In a target application, use existing `docs/FEATURE-MAP.md` entries to select affected flows, then read the sources needed to resolve those flows and decisions. For framework-source work, use the repository's root guides, indexes, and directory contexts. If navigation ownership is unclear, read `skills/context-maintenance/SKILL.md`. Do not read the whole repository or create missing context files, a feature map, or a documentation tree merely to conduct the interview. When navigation is absent or incomplete, use targeted path and content searches.
 
-Artifacts live at `.memory/plan/<feature-slug>/`:
+3. **Separate known facts from costly open decisions.** Record the desired outcome, constraints, explicit exclusions, and settled decisions. Resolve facts available locally or in supplied references; do not ask the user to repeat them. Keep only unsettled questions with a concrete costly consequence and record their dependencies. Examine ownership, failure paths, boundary behavior, data contracts, and scope limits only where they expose such a decision. Challenge an assumption with a concrete case when it changes the design. The main agent may delegate substantial fact-finding through `skills/dispatch/SKILL.md`, but retains the interview.
 
-- `tree.md` — the design tree. The Architect owns it.
-- `plan.md` — acceptance criteria, from the settled business decisions.
-- `arch.md` — directory structure, layer separation, reference projects. Tinkerer and pro. Beginner gets defaults.
-- `impl.md` — epics grouped at one day of work, with parallelizable groups.
+4. **Ask a focused round.** Ask at most five independent questions, highest impact first, using the questionnaire format below. Five is a ceiling, not a quota; ask none when no costly decision remains. Each question settles one decision and identifies its consequence when that is not obvious. Defer a question whose prerequisite answer is still open, even when that prerequisite is asked in the current round. Offer a recommendation and concrete trade-offs for a real choice. Yes/no and single-fact questions need no artificial alternatives. Match technical depth to what the user needs to decide.
 
-You transcribe `plan.md`, `arch.md`, and `impl.md` as decisions settle. The Architect owns `tree.md` and the grounded `impl.md`.
+5. **Update the brief after each round.** Keep settled decisions, assumptions, acceptance examples, and remaining questions in the task's existing notes. Use `skills/agent-memory/SKILL.md` when persistence across sessions is needed. An answer that changes scope reopens only the affected decisions and their dependents. Preserve answers that remain valid. Ask the next round only after incorporating the previous answers.
 
-1. **Select path.** Check long-term memory (uses: `skills/agent-memory/SKILL.md`) for a recorded grill path under `## Preferences`. If one exists, proceed with it — state the path in the first message to the user so they can override in one word. If the user overrides, replace the recorded entry. If none exists, ask the user to choose: beginner, tinkerer, or pro. Record the choice under `## Preferences` as `[grill] path: <beginner | tinkerer | pro>`.
-2. **Build the tree.** Dispatch the Architect (`personas/architect.md`) (follows: `skills/dispatch/SKILL.md`) in tree mode with the selected path. The Architect writes `tree.md`.
-3. **Work the frontier in rounds.** The frontier is every open node in `tree.md` whose dependencies are all settled. Send up to 5 frontier questions per round, ordered by impact. Each question carries the tree's recommendation. Wait for the user's answers before the next round.
+6. **Close when costly decisions are settled.** Summarize the outcome, boundaries, settled decisions, and observable acceptance criteria. Walk one realistic success case and an important failure or edge case where relevant. Proceed when the conversation already supplies an explicit brief and settles the costly choices; do not require a separate approval round. Clarify a remaining costly gap without reopening settled or reversible details. If the user declines more questions, state the permitted assumptions and proceed only within those bounds. Do not invent answers or questions, and do not promise that future evidence can never require refactoring.
 
-   Format each round:
+7. **Execute the accepted task.** Proceed autonomously within the agreed brief. Use normal task tracking and delegate substantial implementation through `skills/dispatch/SKILL.md`. Reopen the interview only when new evidence invalidates an agreed requirement or exposes a consequential decision the brief did not settle. Grill confirmation does not authorize commits or unrelated irreversible actions.
 
-   ```
-   ❓ **Q1** - **<question title>**: <question body>
+## Questionnaire format
 
-   ➡️ <recommendation from the tree>
-   ```
+Use the host's questionnaire tool when it can express the question accurately. Preserve the question ID, short title, real alternatives, and recommendation. Otherwise use this Markdown format:
 
-   - If the frontier exceeds 5, ask the 5 questions whose answers unblock the most downstream questions.
-   - A node that depends on another question open in this round belongs to a later round.
-   - A node that depends on a fact in `## Facts`: dispatch a host exploration agent (e.g., the host's Explore tool) to find the fact. Never ask the user for a fact you can look up. Do not block the rest of the frontier on a running fact-finder. Record the found fact in `tree.md` when it lands.
-4. **Checkpoint after each round.** Transcribe the settled decisions of the round into the relevant artifact files. Create a file if it does not exist. This survives context compaction and keeps the session on track.
-5. **Re-tree on scope change.** If an answer does not map to a node in the tree — a new branch, a scope change — re-dispatch the Architect (`personas/architect.md`) (follows: `skills/dispatch/SKILL.md`) in tree mode to extend `tree.md`. Settled nodes stay settled.
-6. **Terminate.** The grill is done when the frontier is empty. Present `plan.md`, `arch.md`, and `impl.md` to the user. Do not act until the user confirms you have reached a shared understanding.
+```markdown
+❓ **Q1** - **<short title>**: <one question>
 
-## Post-Grill Execution
+<One-sentence impact, when not obvious.>
 
-After the user confirms, the plan-management flow takes over (follows: `skills/plan-management/SKILL.md`): ground, review, then the coder per epic.
+*A) <recommended option> - <trade-off>
+B) <option> - <trade-off>
+C) <option> - <trade-off>
 
-Interrupt the user only for escalations:
-- A fact that contradicts a settled decision.
-- A business rule the grill did not cover.
+➡️ <recommendation and reason tied to the user's goal>
+```
 
-The Architect classifies every discovery as adjust (folded into the remaining epics, no user gate) or escalate (user gate). Anything else, the Architect decides and documents inline.
+Keep IDs stable when a question is reopened; continue numbering for new questions across rounds. Put the recommended option first, following `skills/agent-decision/SKILL.md`'s choice format. Omit the option list for factual or yes/no questions, and omit a recommendation when no justified default exists. Do not fabricate alternatives or bundle dependent questions into one item.
 
-## Guardrails
+## Result
 
-- Never ask for a path that is recorded in long-term memory. State it; do not ask.
-- The quality filter and the ceilings are applied by the Architect in the tree. Stop when the frontier is empty, not when you hit a ceiling.
-- Send at most 5 questions per round.
-- Never ask the user for a fact you can look up. Dispatch a subagent.
-- Never skip the checkpoint.
-- Never work a node whose dependencies are unsettled.
-- Never act on the tree until the user confirms shared understanding.
-- Never let a persona talk to the user directly. You are the only voice.
+A concise task brief containing the desired outcome, scope, constraints, settled decisions, explicit assumptions, and testable acceptance criteria. Use the existing task or session notes rather than requiring a separate planning-file hierarchy.

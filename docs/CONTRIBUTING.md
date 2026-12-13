@@ -8,7 +8,7 @@ Before submitting any changes, please discuss your proposed modifications with t
 
 The Agent Starter Kit is a **foundation** — a minimal, unopinionated scaffold that any developer can clone and extend for their own project. Contributions should reinforce this philosophy:
 
-- **Keep it general.** Skills, rules, and personas must serve the workflow of an average developer. Domain-specific or highly opinionated additions belong in your own fork, not here.
+- **Keep it general.** Rules and skills must serve the workflow of an average developer. Domain-specific or highly opinionated additions belong in your own fork, not here.
 - **Keep it minimal.** Every file added is context every user pays for. If a contribution doesn't clearly benefit the common case, it doesn't belong in the starter kit.
 
 We value meaningful contributions that substantively improve the project. Please focus on quality over quantity — contributions should address real needs or enhancement opportunities rather than superficial changes. **Proposals that appear primarily aimed at gaining contributor status without adding significant value will be declined.**
@@ -41,8 +41,9 @@ This project is released under the MIT License. By contributing, you agree that 
 
 ## What We Don't Accept
 
-- **Provider list updates.** The models in `skills/dispatch/SKILL.md` are examples, not a registry. All personas default to `host` — the provider list only matters when a user customizes away from it. We intentionally keep one entry per CLI to minimize maintenance. If you want a different model, edit your fork's `skills/dispatch/SKILL.md` — no PR needed.
-- **Adding new providers or models.** We will not accept issues or PRs that add new model entries to the Providers block. The starter kit is a foundation — customize it in your own fork.
+- **Domain-specific skills or rules.** Go, framework, and database guidance belongs in your fork. General tool skills are acceptable when they stay minimal.
+- **Provider list or routing updates.** The models and routes in `skills/dispatch/SKILL.md` are examples, not a compatibility registry. Edit your fork to change them; do not open PRs to add models, providers, or routing rules.
+- **Persona or orchestration frameworks.** The kit uses one main agent and the host's native general sub-agent.
 
 ## Pull Request Guidelines
 
@@ -50,11 +51,11 @@ When submitting pull requests, please follow these steps:
 
 - Open an issue first to discuss the change — unsolicited PRs without prior discussion may be declined;
 - One logical change per PR. Do not bundle unrelated modifications;
-- Follow the existing file schemas — every directory has a `README.md` that defines the expected frontmatter and sections for its files;
+- Follow the schemas in `rules/README.md` and `skills/README.md`;
 - Update the `CHANGELOG.md` with a concise entry describing your change;
-- Increment the `version` and `lastUpdated` fields in the frontmatter of every file you modify;
+- Increment the `version` and `lastUpdated` fields in the frontmatter of every skill or rule file you modify;
 - Follow the [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) specification for every commit message;
-- Ensure your changes do not break the boot sequence — test by running the framework in a sample project;
+- Test your changes in a sample project. Verify that `AGENTS.md` loads, the rules resolve, and the skills run;
 - Obtain approval from two reviewers before merging. If you lack merge permissions, the second reviewer can complete the merge for you.
 
 By following these guidelines, you help maintain project quality and consistency while making contributions valuable to the community.

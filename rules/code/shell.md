@@ -1,13 +1,15 @@
 ---
 shortDescription: Shell script conventions for readability, safety, and determinism.
 scope: coding
-version: 0.1.0
-lastUpdated: 2026-09-12
+version: 1.0.0
+lastUpdated: 2026-12-13
 ---
 
 ## Statement
 
-These conventions govern scripts committed to the project. A throwaway session script under `/tmp` is exempt: keep it minimal and reviewable, without the header or companion test file.
+These conventions govern scripts committed to the project. A throwaway session script under `/tmp` is governed by the Shell as a Last Resort section of AGENTS.md instead: minimal and reviewable, without the header or companion test file.
+
+Test scripts follow their project's existing runner conventions. They may omit `-e` when the harness records assertion failures and returns a failing exit code. Registry-based suites may omit `@tag` headers when the registry owns their metadata; unregistered suites use their existing documentation.
 
 ### Header
 
@@ -26,15 +28,15 @@ Optional tags: `@author`, `@license`, `@see`.
 
 ### Strictness
 
-Scripts MUST start with `set -euo pipefail`.
+Production scripts MUST start with `set -euo pipefail`.
 
 ### Naming
 
-Variables MUST use camelCase. UPPER_SNAKE_CASE is reserved for environment variables and public output keys.
+Variables and constants MUST use camelCase, including `local` and `readonly` declarations. UPPER_SNAKE_CASE is reserved for environment variables. Preserve Bash-defined names such as `BASH_SOURCE`, `PPID`, and `IFS`.
 
 Function names MUST be fully self-descriptive. Shell functions are freestanding — no class or module provides context. A function named `validate` or `check` without specifying WHAT it validates or checks forces the reader to inspect the body or trace call sites. The name alone must communicate the function's purpose without relying on section headers, filenames, or surrounding code for disambiguation.
 
-Functions that incrementally construct a data structure (start empty, loop, accumulate) MUST end with the word `Builder` — e.g., `personaAgentJsonBuilder`. This signals the mutation pattern so readers don't mistake a constructor for a passive reader.
+Functions that incrementally construct a data structure (start empty, loop, accumulate) MUST end with the word `Builder` — e.g., `requestPayloadBuilder`. This signals the mutation pattern so readers don't mistake a constructor for a passive reader.
 
 ### Structure
 
@@ -56,7 +58,7 @@ Multi-line or long string output MUST use heredocs (`cat <<'EOF'` or `cat <<EOF`
 
 Two or more sequential `echo`/`printf` statements producing related output MUST be combined into a single heredoc. Block structure must be visible in one place.
 
-Reserve `printf` and `echo` for single-line formatted output (e.g., `printf '%d. %s\n' "$i" "$value"` inside a loop).
+Reserve `printf` and `echo` for single-line formatted output (e.g., `printf '%d. %s\n' "$itemIndex" "$itemValue"` inside a loop).
 
 ### Pipelines
 
@@ -74,7 +76,7 @@ Use ONE parser per data extraction. Do NOT layer `yq | jq` on the same field —
 
 ### Side Effects
 
-Functions MUST return values via stdout (`echo`), not by writing to variables defined outside the function. Callers capture output with `result=$(fn arg1 arg2)`. For multi-value returns, use `read -r var1 var2 <<< "$(fn)"`. Guard functions (validation with early exit) are the exception — they may exit but MUST NOT write globals.
+Functions MUST return values via stdout (`echo`), not by writing to variables defined outside the function. Callers capture output with `result=$(fn arg1 arg2)`. For multi-value returns, use `read -r firstValue secondValue <<< "$(fn)"`. Guard functions (validation with early exit) are the exception — they may exit but MUST NOT write globals.
 
 Functions that conditionally return a value (echo on one branch, nothing on the other) produce empty output when the guard does not fire. The caller MUST check the captured output against the expected sentinel value — never assume the function produced data. Empty output is silent and indistinguishable from success without an explicit check.
 
@@ -84,13 +86,13 @@ Scripts MUST NOT hardcode values that exist in config files. If a value is defin
 
 ### Testing
 
-Every script MUST have a companion `_test.sh` file. The test file sits next to the script and shares its name with a `_test` suffix (e.g., `cmk-instances.sh` → `cmk-instances_test.sh`).
+Every production script MUST have a companion `_test.sh` file beside it (e.g., `cmk-instances.sh` → `cmk-instances_test.sh`). Test scripts do not require their own companion tests.
 
 Tests MUST verify behavior, not implementation. Each test calls the function with known input and checks the output. Tests MUST NOT inspect internal state or depend on private helpers.
 
-Test files MUST source the script under test and call its functions directly. Tests MUST NOT run the script as a subprocess to check its runtime section. The source guard in the script prevents the runtime from executing on import.
+Function tests source the script through its runtime guard. CLI tests MAY use a subprocess to verify arguments, exit codes, and observable side effects. Test the supported behavior rather than private implementation structure.
 
-Each test file MUST own its setup and teardown inline. A test that leaves state behind poisons the next test.
+Each test file MUST keep its setup and teardown file-local. A test that leaves state behind poisons the next test.
 
 ## Rationale
 

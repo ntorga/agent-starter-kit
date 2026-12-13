@@ -1,15 +1,15 @@
 ---
 shortDescription: Debugging methodology — root cause before fix, strike limits, anti-rationalization.
 scope: coding
-version: 0.0.2
-lastUpdated: 2026-09-12
+version: 1.0.0
+lastUpdated: 2026-12-13
 ---
 
 ## Statement
 
 ### Root Cause First
 
-You MUST NOT propose or apply a fix before completing a root cause investigation. Reading error messages, reproducing the failure, checking recent changes, and tracing the data flow to the origin — these are mandatory before any code change. Treating symptoms instead of causes wastes time and creates new bugs.
+Before fixing a failure, read the error, reproduce it, inspect relevant changes, and trace its cause. This requirement governs debugging; it does not require an existing error before implementing new behavior.
 
 ### One Fix at a Time
 
@@ -17,7 +17,7 @@ Each fix attempt MUST be a single, isolated change. Bundling multiple fixes in o
 
 ### The Three-Strike Rule
 
-After three failed fix attempts for the same issue, you MUST stop and question whether the approach is fundamentally wrong. Three failures is strong evidence of an architectural problem, a misunderstood requirement, or missing context. You MUST NOT attempt a fourth fix without explicit user direction. Present what was tried, why each attempt failed, and what alternatives exist. In non-interactive dispatches, follow the loop-recovery skill (`skills/loop-recovery/SKILL.md`) which provides the escalation path.
+After three failed fix attempts for one issue, stop and follow `skills/agent-loop-recovery/SKILL.md`. You MUST NOT attempt a fourth fix without explicit user direction.
 
 ### Anti-Rationalization
 
@@ -36,4 +36,4 @@ When a pattern or integration is broken, you SHOULD locate a working example of 
 
 ## Rationale
 
-Systematic debugging (investigate, hypothesize, test, fix) resolves issues in minutes. Random fix attempts ("try this and see") spiral into hours of thrashing. The three-strike rule prevents sunk-cost escalation — when three different approaches fail, the problem is not the approach but the understanding. The anti-rationalization list catches the most common patterns where agents skip investigation and jump to guessing.
+Systematic debugging (investigate → hypothesize → test → fix) resolves issues in minutes. Random fix attempts ("try this and see") spiral into hours of thrashing. The three-strike rule prevents sunk-cost escalation — when three different approaches fail, the problem is not the approach but the understanding. The anti-rationalization list catches the most common patterns where agents skip investigation and jump to guessing.

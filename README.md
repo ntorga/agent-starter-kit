@@ -1,179 +1,141 @@
 # Agent Starter Kit
 
-> Describe what you need in plain language. Work directly in quick mode, or boot the Maestro to break complex tasks into specialized sub-agent work.
+> A lightweight, non-opinionated foundation for your own AI coding framework.
 
-Agent Starter Kit is a Natural Language AI Harness (NLAH) — multi-model, pure Markdown, zero dependencies. The smartest model orchestrates while cheaper, faster ones handle the routine work — extending your premium coding plan (such as Claude Code) instead of burning it on everything.
+Agent Starter Kit is a Natural Language AI Harness (NLAH): plain text, zero dependencies. It gives one main agent a style book, constraints, and procedures. The main agent handles small work directly and delegates substantial work to the host's native general-purpose sub-agent. The main agent and the sub-agent can use different models, so a premium model can route and review while a cheaper model implements.
 
-It's model-agnostic: orchestrate on Claude, plan on Gemini, review on DeepSeek — or any combination you choose.
-
-![Boot sequence demo](docs/demo.jpg)
-_Maestro booted on a Clean Architecture Go project — gitignore, auto-update, memory, rules, and 33 context files created automatically._
-
-This is a **foundation**, not a finished product. It ships what an average developer needs out of the box — general-purpose personas, common workflow skills, and unopinionated rules. Anything domain-specific or highly opinionated belongs in your own fork. Clone it, extend it, make it yours — or build one for your entire company.
+The kit is a **foundation**, not a finished product. It ships the essentials: a style book, universal coding rules, and the core workflow skills. Domain-specific or highly opinionated additions belong in your own fork. Clone it, extend it, make it yours — or build one for your entire company.
 
 ## How It Works
 
-The **Maestro** is the conductor. It receives user requests, decomposes them, and dispatches work to specialized personas:
+The main agent receives your request and reads `AGENTS.md` automatically. It resolves low-risk choices itself, tracks multi-step work, and implements small tasks directly. For substantial work, it delegates to a fresh `general` sub-agent with a scoped task, the applicable rules, and the relevant skills.
 
-- **Architect** — owns the design tree the grill interviews over, grounds plan artifacts for implementation
-- **Coder** — writes software following the plan
-- **Reviewer** — checks work for correctness and quality
-- **Contextualizer** — documents project structure for orientation
+Only the main agent dispatches. Sub-agents return gaps and handoffs; they do not launch other agents or write Git history. Major changes get an independent review. Large changes get separate coherence, quality, and security passes.
 
-Each persona has an identity (who they are), a playbook (what they do), a handoff format (what they deliver), and red lines (what they must not do).
+The framework keeps two kinds of instruction:
 
-Each persona also declares a `humor` style — which controls temperature and thinking budget — plus a self-review rubric that scores its own work before delivery. The `preferredModel` field routes work to the right provider automatically. You can route every persona to the same model and skip multi-provider routing entirely if you prefer.
+- **Rules** are constraints. They state what must or must not happen.
+- **Skills** are procedures. They state how to perform a task.
 
-The framework **learns as it works**. Corrections, preferences, and lessons are captured to long-term memory and carried into every future session. Interrupted work is tracked in session files so the next boot can resume where the last one stopped.
+Project-specific rules go in `AGENTS.override.md` at the project root. That file has priority over every other instruction.
+
+The main agent keeps durable preferences and resumable task state in `.memory/`. Directory `.context.md` files and `docs/FEATURE-MAP.md` keep navigation current. These are optional; the skills define their formats.
+
+## Cross-Model Dispatch
+
+The main agent and the sub-agent can use different models. For the same CLI, configure the sub-agent model in your host. In OpenCode, add this to `opencode.json`:
+
+```json
+{"agent":{"general":{"mode":"subagent","model":"provider/model-id"}}}
+```
+
+For a different CLI, edit the routing and provider tables in `skills/dispatch/SKILL.md`; the routing table maps task types such as coding, review, context, and research to providers. The main agent then pipes the task envelope to that provider's CLI. The tables are examples, not a compatibility registry.
 
 ## Setup
 
-1. Clone into `.agents/` inside your software project:
+1. Clone the framework once:
 
    ```bash
-   cd /path/to/your/project
-   git clone git@github.com:ntorga/agent-starter-kit.git .agents
+   git clone git@github.com:ntorga/agent-starter-kit.git "$HOME/.agents"
    ```
 
-The `.agents/` directory lives inside your project — it's not a plugin you install once. Each project gets its own copy of the framework.
-
-2. Symlink the entry file to the project root:
+2. From each project root, link the framework and style book:
 
    ```bash
+   ln -s "$HOME/.agents" .agents
    ln -s .agents/AGENTS.md AGENTS.md
    ```
 
-   The symlink matters: AI CLIs auto-load an `AGENTS.md` at the project root, but not one inside `.agents/`. For project-specific rules that override the style book, create `AGENTS.override.md` in the project root.
+   The symlink matters: AI CLIs auto-load an `AGENTS.md` at the project root, but not one inside `.agents/`.
 
-3. Start the AI agent interface (e.g., `claude`, `opencode` or whatever CLI/TUI you use).
-4. As the first message of every session, choose a mode:
-   - **Full orchestration:** boot the Maestro to decompose, plan, dispatch, and review multi-step work:
+3. Add `.agents`, `AGENTS.md`, `.memory/`, and `opencode.json` to the project's `.gitignore`.
 
-     ```
-     Please comply with @.agents/ENTRYPOINT.md file.
-     ```
+4. Start your AI agent interface (for example `claude`, `codex`, or `opencode`).
 
-   - **Quick work (default):** just type your request. The CLI auto-loads `AGENTS.md` — your style book is already in context. No boot phrase needed.
-5. Describe what you want to build, fix, or change. In full orchestration mode, the Maestro breaks it down, dispatches to specialized personas (Architect plans, Coder implements, Reviewer validates), and delivers the result.
-6. On first run in full orchestration mode, the Maestro automatically dispatches the Contextualizer to map the codebase before doing anything else.
-7. (Optional) Customize — add personas, rules, skills, and providers to fit your project (see Customization below).
+5. Describe what you want to build, fix, or change. The CLI loads `AGENTS.md`. The main agent works directly or delegates as the task requires.
 
-### OpenCode Configuration
+6. Optional: create `AGENTS.override.md` for project-specific rules.
 
-The framework works with any AI CLI — Claude Code, Codex, opencode, or any tool that can accept a prompt via `stdin`. No harness requires special configuration to use the personas, rules, and skills. OpenCode is the first-class supported target with native persona agent binding.
-
-If you're running OpenCode and have [`yq`](https://github.com/mikefarah/yq) and [`jq`](https://jqlang.org/) installed, the boot sequence auto-detects it and writes `opencode.json` at the project root with persona agent bindings.
-
-**On the first run, `opencode.json` is created from scratch — restart the CLI so the new agent bindings are picked up.**
-
-Each persona gets a named agent with its model (read from frontmatter), humor-based temperature and thinking budget, and permission profiles. The script is idempotent — subsequent runs update existing bindings rather than create duplicates.
-
-If the tools aren't installed or you're using a different CLI, the script exits silently and no configuration is needed.
+To customize the framework for one project, clone it into that project's `.agents/` directory instead of linking the shared clone.
 
 ## Structure
 
 ```
-personas/    Specialized AI roles (who does the work)
+AGENTS.md    Style book and entry point
 rules/       Constraints
-skills/      Reusable procedures and protocols (one SKILL.md per directory)
+skills/      Procedures
 ```
+
+The `rules/` and `skills/` directories each have a README with their schema.
 
 ## Skills
 
-Skills codify procedures that personas reference. They answer "how to do X" so personas can focus on "what to do."
-
-- **agent-decision** — persona decision-making framework with self-review rubrics
-- **agent-memory** — long-term and session memory across sessions
-- **architect-design-tree** — builds the grill's design tree: decisions, dependencies, recommendations, impact
-- **architect-impl-grounding** — grounds the grill's artifacts: annotates impl.md per epic, re-grounds after each landing
-- **boot** — session startup sequence (full boot for complex features)
-- **browser-inspect** — browser inspection for verifying rendered web UI
-- **code-coherence-review** — logic coherence, correctness, and structural integrity checks
-- **code-quality-review** — rules-walk procedure for coding standards compliance
-- **code-sec-review** — static security review — attack surface, CWE/OWASP 2025, MITRE ATT&CK
-- **coder-self-review** — GRASP self-review rubric — implementation quality gate
-- **context-maintenance** — schema and rules for `.context.md` files
-- **contextualizer-self-review** — TRACE self-review rubric — context generation quality gate
-- **dispatch** — how the Maestro assembles and sends work to personas
-- **grill** — protocol that interviews the user in rounds over the Architect's design tree
-- **plan-management** — plan lifecycle: grill entry, grounding, artifact review, per-epic execution, revision
-- **loop-recovery** — structured recovery and escalation for retry loops
-- **review-loop** — two-mode review loop — single reviewer per epic, three reviewers for full branch
-- **reviewer-architect-adversarial** — adversarial plan validation and assumption attack
-- **reviewer-handoff** — structured review summary format with verdict logic
-- **reviewer-self-review** — SHIELD self-review rubric — unified reviewer quality gate
-- **task-tracking** — file-based to-do for multi-step work
-- **web-search** — web search and page fetch through the TinyFish CLI
+- **agent-decision** — focused clarification for one costly decision
+- **agent-loop-recovery** — recovery and escalation after a retry loop
+- **agent-memory** — cross-session memory retrieval and storage
+- **agent-todo** — multi-step work tracking; native tool first, file fallback
+- **browser-usage** — browser inspection for UI verification
+- **code-coherence-review** — logic, correctness, duplication, and behavioral proof
+- **code-quality-review** — applicable rules, naming, readability, and local conventions
+- **code-sec-review** — reachable security defects and untrusted data flows
+- **coding** — how to implement a coding task
+- **context-maintenance** — how to keep `.context.md` and `FEATURE-MAP.md` accurate
+- **dispatch** — how to delegate one scoped task to the native general sub-agent or a configured provider CLI
+- **grill** — context-guided clarification of costly design decisions
+- **reviewing** — review coordination and the reviewer lifecycle
+- **web-search** — web search and page fetch
 
 ## Customization
 
-- **Dispatch** — edit `skills/dispatch/SKILL.md` to customize providers. The Providers list is pre-configured with one entry per CLI. Each persona defaults to `host`, which uses whatever model your CLI provides — no configuration needed.
-- Add new personas to `personas/` following the schema in `personas/README.md`
-- Add rules to `rules/`
-- Add skills to `skills/` following the schema in `skills/README.md`
-- Modify existing files to match your project's needs
-- **AGENTS.md** — edit to add your project's coding conventions, language-specific rules, or personal preferences. This file loads automatically in quick mode, so anything you add here shapes every session without booting the Maestro. For rules you want to keep out of your fork, use `AGENTS.override.md` at the project root instead — it takes precedence over every rule in the style book.
-
-Each directory has a README with the full schema definition.
+- Add rules to `rules/` following `rules/README.md`.
+- Add skills to `skills/` following `skills/README.md`.
+- Edit `AGENTS.md` to add your project's coding conventions, language rules, or personal preferences.
+- Use `AGENTS.override.md` for rules that should stay out of your fork.
+- Edit the routing and provider tables in `skills/dispatch/SKILL.md` to add or change cross-model routes.
+- Add domain skills only when the project needs them. Keep the kit small.
 
 ## FAQ
 
 ### Why this over other harnesses?
 
-GSD, GStack, and Gas Town are software — they lock you into dependencies, runtimes, and rigid workflows. Agent Starter Kit is **pure natural language**\*. Every persona, rule, and skill is a Markdown file you can edit with zero installation or build step.
+Most harnesses are software. They add dependencies, runtimes, and rigid workflows. Agent Starter Kit is plain text: Markdown instructions and one small shell helper. Every rule and skill is a file you can edit with no build step. You pay only for the context you need, and you extend it in plain text when your project grows.
 
-Most harnesses are built around dense, expensive models and burn thousands of tokens on guidance you'll never use. This kit is a **scalpel**: minimal by design, tuned for cheaper MoE models like DeepSeek, GLM, Kimi, and Qwen. You pay only for the context you need. When your project grows, you extend it — add a persona, tweak a rule, swap a provider — all in plain text. Other tools produce code once and walk away. This framework learns, remembers, and adapts across every session.
+### Do I need multiple models?
 
-*\* Almost — one optional shell script for OpenCode auto-configuration and a YAML provider list in `skills/dispatch/SKILL.md`. No runtimes, no dependencies, no build steps.*
-
-### Full orchestration or quick mode — which do I use?
-
-**Full orchestration** boots the Maestro — an orchestrator that decomposes your request, plans with the Architect, dispatches to the Coder, validates with the Reviewer, and maps the codebase with the Contextualizer. It carries memory across sessions, tracks work in to-do files, and manages a review pipeline. Use it for complex multi-step work where you want structured planning, adversarial review, or cross-session memory.
-
-**Quick mode** is the default. Just type your request and the CLI works on it directly — your `AGENTS.md` style book is auto-loaded so the agent follows your coding conventions without any boot ceremony. Use it for everyday work: bug fixes, features, refactors, anything where you know what you want and just need it done.
-
-The trade-off is speed vs. structure. Quick mode is faster and cheaper — one agent, no overhead. Full orchestration is more thorough — multiple specialized agents, review gates, and resumable state — but costs more tokens and requires a boot phrase each session.
+No. Every route in the routing table defaults to `host`, so the main agent uses the native sub-agent. To use a different model, edit the routing table. See Cross-Model Dispatch.
 
 ### Why multi-model?
 
-Coding plans are routinely quantized and rate-limited weeks after launch — the version you fell in love with gradually loses sharpness as the provider optimizes for throughput. A multi-model harness fights this in three ways:
+A single provider can degrade, rate-limit, or lose quality after launch. Spreading work across providers adds resilience. A cheaper model can handle implementation while a stronger model routes and reviews. A different model on review catches issues the implementation model normalized.
 
-1. **Resilience.** Spreading work across providers means you're less affected when any single plan degrades. If one provider tightens limits or loses quality, shift that persona's `preferredModel` to another entry in the Providers list.
-2. **Token conservation.** The orchestrator (Maestro) only handles routing and decomposition. Token-heavy roles like Architect and Coder are delegated to other capable models, so your premium plan lasts longer.
-3. **Fresh eyes.** Different models catch different things. A reviewer running on a separate provider will flag issues that the coder's model normalized.
+### How should I assign models?
 
-### What do I need to run this?
+Keep a strong model for the main agent: it routes work, resolves ambiguity, and verifies handoffs. Use a cheaper or faster model for implementation sub-agents. Use a different model or provider for reviews when you want fresh eyes. The provider list is a starting point; choose models by your own evaluation.
 
-A coding plan or API key for each provider you route to. We recommend coding plans — **Claude Code** (Anthropic), **Codex** (OpenAI), and **OpenCode Go** (DeepSeek, Qwen, Kimi, GLM, and more via the `opencode` CLI) offer flat-rate pricing with generous token allowances designed for agentic workflows. API keys work too, but plans are more cost-effective for sustained use. Each provider needs its CLI tool installed (e.g., `claude` for Claude Code, `codex` for Codex, `opencode` for DeepSeek). If you only route to one provider, one plan is enough.
+### How does delegation work?
 
-### How does the Maestro use multiple models from a single CLI?
-
-The dispatch skill (`skills/dispatch/SKILL.md`) handles this automatically. When a persona's `preferredModel` matches the host runtime (e.g., you're running Claude Code and the persona wants `claude`), the Maestro dispatches natively using the host's built-in subagent mechanism (e.g., the Task tool). When the `preferredModel` points to a different provider (e.g., `deepseek`), the Maestro shells out to that provider's CLI tool (e.g., `opencode`) by piping the assembled prompt via `stdin`. The Providers list in `skills/dispatch/SKILL.md` maps each model family to its CLI — see that file for details.
-
-### Can I use this with just one model?
-
-Yes. Set every persona's `preferredModel` to your host runtime (e.g., `claude`) and the framework runs entirely within a single provider. You still benefit from the structured decomposition, review pipeline, and long-term memory — just without the multi-model routing.
-
-### How should I assign models to personas?
-
-Each persona declares a `preferredModel` in its frontmatter — this is what the Maestro uses to route work. Keep premium models as the orchestrator (Maestro makes routing decisions and manages context — short, high-leverage interactions worth the cost). For the rest, match the model to the persona's job using role-specific benchmarks:
-
-- **Coder** — [LiveCodeBench](https://artificialanalysis.ai/evaluations/livecodebench) (real-world coding tasks)
-- **Architect** — [Artificial Analysis Long Context Reasoning](https://artificialanalysis.ai/evaluations/artificial-analysis-long-context-reasoning) (multi-step reasoning across large contexts)
-- **Reviewer** — [IFBench](https://artificialanalysis.ai/evaluations/ifbench) (instruction following and constraint verification)
-
-These benchmarks are examples — new ones emerge frequently. Pick whatever benchmark best measures the capability each role needs, then set `preferredModel` accordingly in the persona's frontmatter.
+The main agent reads `skills/dispatch/SKILL.md` and invokes the route selected by the routing table in that skill: the host's native `general` sub-agent by default, or a configured provider CLI. The envelope lists the applicable rules and skills, the task context, and the acceptance criteria. The sub-agent reads those files and returns a handoff.
 
 ### Does the framework auto-update?
 
-Yes. On every session start, the boot sequence runs `git -C .agents pull`. If the pull brings changes, the Maestro reads the changelog, purges any long-term memory entries that the update made obsolete, and reboots with the new instructions.
+No. Pull the clone when you want updates: run `git pull --ff-only` inside `$HOME/.agents` or the project's `.agents/` directory. Read `CHANGELOG.md` and review the changes before you adopt them.
 
-### What does "model-agnostic" mean? Which models are supported?
+### What do I need to run this?
 
-Any model with a CLI tool that can accept a prompt via `stdin` works. As a quality floor, we recommend models scoring 1300+ ELO on [GDPval-AA](https://artificialanalysis.ai/evaluations/gdpval-aa) — a benchmark for general-purpose reasoning. Below that threshold, personas may struggle with multi-step tasks.
+Any AI CLI that loads `AGENTS.md` from the project root. OpenCode is the first-class target. OpenCode users can configure the `general` sub-agent in their own `opencode.json`; the kit ships no agent configuration file. Delegation uses the host's native task tool or a configured provider CLI. A CLI without either can still use the rules and skills directly. No runtimes, dependencies, or build steps are required. Optional tool skills and provider CLIs are only needed when you use them.
 
-### What thinking token budget should I use for MoE models?
+### Can I use this with just one model?
 
-If you use Mixture-of-Experts models (Kimi, Qwen, DeepSeek, or similar), cap thinking tokens at **16,384** in your CLI's configuration. Research across 121+ code review dispatches found that MoE models regress past this threshold — higher budgets cause models to qualify findings, soften severity, and rationalize away bugs they previously found. Dense models (Claude, Seed) do not exhibit this regression and can use higher budgets safely. See [Overfed, Overthought, Overasked](https://ntorga.com/overfed-overthought-overasked-stop-sabotaging-your-ai/) for the full research.
+Yes. Keep every route set to `host` and do not configure a provider CLI. The kit works fully with one model.
 
-If you're running OpenCode, the boot sequence already sets per-persona thinking budgets based on humor profiles — no manual configuration needed.
+### Which models are supported?
+
+Any model your host can run as the main agent, plus any provider CLI that accepts a prompt through stdin for cross-CLI dispatch. The provider list is examples, not a compatibility guarantee.
+
+### Where do I put project-specific rules?
+
+Put them in `AGENTS.override.md` at the project root. The agent reads that file before every other instruction. Do not edit `.agents/` for project-specific behavior unless you want the change to travel with the framework.
+
+## License
+
+MIT. See `LICENSE`.

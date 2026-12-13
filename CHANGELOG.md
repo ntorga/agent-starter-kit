@@ -1,6 +1,24 @@
 # Changelog
 
 ```log
+2.0.0 - 2026/12/13
+refactor(orchestration): replace Maestro personas with one main agent and the native general sub-agent
+drop(personas): remove maestro, architect, coder, reviewer, contextualizer, and the persona schema
+drop(skills): remove boot, plan-management, architect-design-tree, and architect-impl-grounding
+drop(skills): remove review-loop, reviewer-handoff, reviewer-self-review, coder-self-review, contextualizer-self-review, and reviewer-architect-adversarial
+drop(skills): remove task-tracking, loop-recovery, and browser-inspect — replaced by agent-todo, agent-loop-recovery, and browser-usage
+feat(skills): add coding, reviewing, agent-todo, agent-loop-recovery, and browser-usage; sync the remaining skills with the main framework
+feat(dispatch): restore optional cross-model dispatch through provider CLIs
+refactor(dispatch): move cross-model routing into the dispatch skill's provider tables
+docs(readme): add cross-model dispatch setup and multi-model FAQ
+refactor(skills): bump the skills schema to v0.3.0 — remove the usedBy field
+refactor(rules): sync code/general, code/debugging, code/shell, and git; add code/design-authority
+drop(rules): remove context-maintenance and reviewing enforcement rules
+refactor(agents): rewrite AGENTS.md for the main-agent model and new skill paths
+docs(readme): rewrite setup, workflow, and FAQ for the single-agent model
+refactor(skills): move the context scan script into its owning skill
+drop(skills): remove the OpenCode persona config script and its test
+
 1.0.0 - 2026/09/12
 feat(personas): add name frontmatter and rename shortDescription to description — schema 0.3.0
 fix(configure-cli): read persona description field — readPersonaDescription replaces readPersonaShortDescription

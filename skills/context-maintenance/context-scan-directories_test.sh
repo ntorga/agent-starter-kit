@@ -4,8 +4,8 @@
 # @usage        context-scan-directories_test.sh
 # @output       PASS/FAIL per test case, summary at end.
 # @requires     bash v4+
-# @version      0.0.5
-# @updated      2026-04-04
+# @version      1.0.0
+# @updated      2026-12-13
 set -euo pipefail
 
 scriptDir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -15,19 +15,20 @@ passCount=0
 failCount=0
 
 assertScan() {
-  local label="$1"
+  local caseLabel="$1"
   local testDir="$2"
-  local scanArgs="$3"
+  local scanArguments="$3"
   local expectedOutput="$4"
   local expectedExit="$5"
 
   local actualOutput actualExit
   actualExit=0
-  actualOutput=$(cd "$testDir" && bash "$scanScript" $scanArgs 2>&1) || actualExit=$?
+  # shellcheck disable=SC2086 # scanArguments is a command-line fragment split on purpose.
+  actualOutput=$(cd "$testDir" && bash "$scanScript" $scanArguments 2>&1) || actualExit=$?
 
   if [[ "$actualExit" != "$expectedExit" ]]; then
     cat <<EOF
-FAIL $label
+FAIL $caseLabel
   expected exit=$expectedExit, got exit=$actualExit
   output: $actualOutput
 EOF
@@ -36,14 +37,14 @@ EOF
   fi
 
   if [[ "$actualOutput" != "$expectedOutput" ]]; then
-    echo "FAIL $label"
+    echo "FAIL $caseLabel"
     diff <(echo "$expectedOutput") \
-      <(echo "$actualOutput") | sed 's/^/  /'
+      <(echo "$actualOutput") | sed 's/^/  /' || true
     failCount=$((failCount + 1))
     return
   fi
 
-  echo "PASS $label"
+  echo "PASS $caseLabel"
   passCount=$((passCount + 1))
 }
 
@@ -143,6 +144,28 @@ assertScan \
   "$testDir" \
   "" \
   "$(printf 'src/api')" \
+  "0"
+rm -rf "$testDir"
+
+testDir=$(mktemp -d)
+mkdir -p "$testDir/src/child"
+touch -t 202501010000 "$testDir/src/.context.md" "$testDir/src/child/.context.md"
+touch -t 202601010000 "$testDir/src" "$testDir/src/child"
+assertScan \
+  "directory timestamps alone do not mark context stale" \
+  "$testDir" \
+  "" \
+  "" \
+  "0"
+rm -rf "$testDir"
+
+testDir=$(mktemp -d)
+mkdir -p "$testDir/src/app/.hidden/data"
+assertScan \
+  "nested hidden directories are skipped" \
+  "$testDir" \
+  "" \
+  "$(printf 'src\nsrc/app')" \
   "0"
 rm -rf "$testDir"
 

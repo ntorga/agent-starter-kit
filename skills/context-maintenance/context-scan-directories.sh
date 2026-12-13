@@ -1,15 +1,19 @@
 #!/usr/bin/env bash
 #
 # @description  Lists project directories that need a .context.md created or
-#               updated, skipping hidden, vendored, and generated directories.
-# @usage        context-scan-directories.sh [root]
+#               updated, skipping hidden and vendored directories.
+# @usage        context-scan-directories.sh [ScanRoot]
 # @output       One directory path per line, sorted. Only directories missing
 #               a .context.md or whose .context.md is older than any immediate
 #               file in that directory.
 # @requires     bash v4+
-# @version      0.0.5
-# @updated      2026-04-04
+# @version      1.0.0
+# @updated      2026-12-13
 set -euo pipefail
+
+#
+## Root Resolution
+#
 
 resolveRoot() {
   local scanRoot="${1:-}"
@@ -28,9 +32,13 @@ resolveRoot() {
   echo "$scanRoot"
 }
 
+#
+## Directory Scanning
+#
+
 isDirectoryStale() {
-  local dir="$1"
-  local contextFile="$dir/.context.md"
+  local directoryPath="$1"
+  local contextFile="$directoryPath/.context.md"
 
   if [[ ! -f "$contextFile" ]]; then
     echo "true"
@@ -38,7 +46,7 @@ isDirectoryStale() {
   fi
 
   local newerFiles
-  newerFiles=$(find "$dir" -maxdepth 1 -newer "$contextFile" 2>/dev/null)
+  newerFiles=$(find "$directoryPath" -maxdepth 1 -type f ! -name .context.md -newer "$contextFile")
   if [[ -n "$newerFiles" ]]; then
     echo "true"
     return
@@ -49,18 +57,22 @@ isDirectoryStale() {
 
 scanDirectories() {
   local scanRoot="$1"
-  local allDirs
-  allDirs=$(find "$scanRoot" -type d \( -path "$scanRoot/.*" -o -name node_modules -o -name vendor -o -name __pycache__ \) -prune -o -type d -print | sort)
+  local allDirectories
+  allDirectories=$(find "$scanRoot" -type d ! -path "$scanRoot" \( -name '.*' -o -name node_modules -o -name vendor -o -name __pycache__ \) -prune -o -type d -print | sort)
 
-  local dir
-  while IFS= read -r dir; do
-    local stale
-    stale=$(isDirectoryStale "$dir")
-    if [[ "$stale" == "true" ]]; then
-      echo "$dir"
+  local directoryPath
+  while IFS= read -r directoryPath; do
+    local isStale
+    isStale=$(isDirectoryStale "$directoryPath")
+    if [[ "$isStale" == "true" ]]; then
+      echo "$directoryPath"
     fi
-  done <<< "$allDirs"
+  done <<< "$allDirectories"
 }
+
+#
+## Runtime
+#
 
 scanRoot=$(resolveRoot "${1:-}")
 scanDirectories "$scanRoot"

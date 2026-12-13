@@ -1,38 +1,33 @@
 ---
 name: agent-memory
-description: Long-term and session memory across sessions.
-usedBy: [maestro]
-version: 0.4.0
-lastUpdated: 2026-09-12
+description: Cross-session memory retrieval and storage.
+version: 1.0.0
+lastUpdated: 2026-12-13
 ---
 
 ## Purpose
 
-Agents start cold every session — lessons, preferences, and interrupted work vanish when the conversation ends. This skill defines a file-based memory with two layers: long-term memory (project knowledge that feeds every dispatch) and session memory (an interaction log that lets the next session resume with full context). Together they form a loop: feedback given once stays, and interrupted work resumes with its full trail.
+Keep durable preferences and lessons in `.memory/long-term.md`, and resumable task state in `.memory/session/`. The main agent owns these files; sub-agents return information for it to assess.
 
 ## Procedure
 
-1. **Check for the memory directory.** Look for `.memory/` at the project root. If it does not exist, create it with `long-term.md` (initialized with the six section headers from the long-term schema below) and subdirectories: `session/`, `plan/`, `todo/`, `reviews/` (all empty).
+1. **Locate memory.** Read existing files under the project's `.memory/`. When storing state, create only missing files and directories needed for that operation. Initialize `long-term.md` with the section headers below; preserve existing content.
 
-2. **Read session memory at session start.** List all files in `.memory/session/`. For each file with status `paused` or `in-progress`, read its Current Task and last 5 log entries. Present the list to the user and ask which action to take:
-   - **Resume** a paused session — that session becomes the current session. If it has an Active Todo, read the todo and include its unchecked items in the summary.
-   - **Start new** — create a new session file in `.memory/session/` (naming convention below). Any existing paused sessions remain on disk for later.
-   - **Switch** mid-conversation — pause the current session and resume or start a different one. The user may request this at any point, not just at session start.
-   - Files with status `done` are stale — delete them silently.
+2. **Resolve the current task.** List session files and read the Current Task and recent log entries for matching `paused` or `in-progress` sessions. Resume an unambiguous match to the user's request and read its Active Todo. Ask only when the intended task is unclear. For new work, create a session file without disturbing other sessions. Ignore `done` files unless cleanup is requested; move disposable files to `/tmp/discarded/`.
 
 3. **Read long-term memory.** Read `.memory/long-term.md`. This step is read-only — do not modify long-term memory here.
 
 4. **Record lessons as they surface.** Watch for learning signals throughout the session — do not wait for the user to explicitly frame something as "feedback." Three signal tiers govern when to write:
    - **Strong signal — explicit statement.** The user says "I prefer X," "always do Y," "never do Z." Record immediately.
-    - **Medium signal — correction.** The user modifies, rejects, or overrides a sub-agent's output. Extract the underlying preference or rule. Before you record a code-related observation, read the relevant files to verify it. Do not record raw claims without checking.
+   - **Medium signal — correction.** The user modifies, rejects, or overrides an agent's output. Extract the underlying preference or rule. Verify code-related observations against the files before recording them.
    - **Weak signal — implicit pattern.** The user consistently does X across multiple interactions but has never stated it. Do not record yet — wait for a strong or medium signal to confirm.
 
-   Write mechanics: one line per entry, optional context tag (a short bracketed label that scopes the entry to a domain, e.g. `[auth]`, `[UI]`, `[refactor]`). Before appending, scan the section for duplicates or contradictions. Two entries contradict only if they share the same context tag (or both have no tag). If they contradict, replace the old entry with the new one. If the tags differ, both entries coexist — they represent different contexts.
+   Write one line per entry with an optional domain tag, such as `[auth]`. Check for duplicates and conflicting statements across overlapping scopes, including untagged project-wide entries. Replace superseded advice or qualify a scoped exception; different tags do not prove that statements are compatible.
 
-5. **Update session memory on every interaction.** After each meaningful interaction — user request, sub-agent dispatch, sub-agent handoff, user feedback, or decision — update the current session file:
+5. **Update resumable state.** Record progress, decisions, blockers, and completed handoffs in the current session file:
    - **Log entry:** Append a one-line summary prefixed with timestamp and actor to the Log section.
    - **Timestamp:** Run `date '+%Y-%m-%d %H:%M'` — never guess or reuse prior values. Use `%Y-%m-%d` for the `Last Active` field and the full `%Y-%m-%d %H:%M` for the log entry prefix.
-   - **Active Todo:** When a sub-agent creates a todo (uses: `skills/task-tracking/SKILL.md`), set the field to the todo file path. When the todo is closed, clear the field. This ensures a paused session always points to outstanding work.
+   - **Active Todo:** Record the to-do path or a native identifier that a later session can reload. If native state cannot be reloaded, summarize the remaining items here. Clear the field when the to-do closes.
 
 6. **Distill session into long-term memory before closing.** When all work for the session is done, run a structured scan of the session log — do not free-associate:
    1. **Corrections** — Did the user change or reject sub-agent output? Extract the preference or rule behind the correction.
@@ -43,7 +38,7 @@ Agents start cold every session — lessons, preferences, and interrupted work v
 
    Write insight, not inventory. "User prefers small focused PRs" is a lesson. "User asked for a small PR on 2026-03-18" is a log entry — it belongs in session memory, not long-term.
 
-   Append new entries using the same deduplication and tagging rules as step 5.
+   Append new entries using the same deduplication and tagging rules as step 4.
 
 7. **Mark session complete or paused.** After distillation (or if the session ends mid-work), set the status in the current session file to `done` or `paused` respectively. The next session start will pick it up in step 2.
 
@@ -70,16 +65,16 @@ Agents start cold every session — lessons, preferences, and interrupted work v
 
 ## Observations
 
-- [tag] <one observation per line — opinions, concerns, patterns, or suggestions from persona handoffs that fall outside the deliverable but may matter later>
+- [tag] <one observation per line — opinions, concerns, patterns, or suggestions from sub-agent handoffs that fall outside the deliverable but may matter later>
 
 ## Project Notes
 
 - [tag] <one note per line>
 ```
 
-The six sections above are the defaults. Maestro may create additional sections when an entry does not fit any existing one — for example `## Architecture Decisions` or `## Technical Debt`. New sections follow the same entry format and rules.
+The six sections above are the defaults. The agent may create additional sections when an entry does not fit any existing one — for example `## Architecture Decisions` or `## Technical Debt`. New sections follow the same entry format and rules.
 
-**Context tags** are optional. They scope an entry to a domain so that entries with different tags never contradict each other. Examples: `[auth]`, `[UI]`, `[API]`, `[testing]`. Omit the tag when the entry is project-wide.
+Omit the context tag for project-wide advice. Tags describe scope; they do not change the precedence of the user's current instructions.
 
 **Schema notes:**
 
@@ -110,7 +105,7 @@ YYYY-MM-DD
 
 ## Active Todo
 
-<path to the active todo file, e.g. `.memory/todo/2026-02-18-feat-user-auth.md` — omit section if no todo exists>
+<the active todo — a file path such as `.memory/todo/2026-02-18-feat-user-auth.md`, or the native tool's identifier; omit when no todo exists>
 
 ## Log
 
@@ -120,50 +115,18 @@ YYYY-MM-DD
 
 **Naming convention:** Each session file is `.memory/session/<slug>.md`, where `<slug>` is a short kebab-case summary of the task (e.g., `refactor-auth-module.md`, `feat-user-auth.md`). Multiple session files can coexist — one per task.
 
-**Actor values:** `user`, or the persona name with provider, model, and effort level — e.g. `maestro (deepseek/deepseek-v4-flash, high)`, `architect (anthropic/claude-opus-4, max)`, `coder (opencode-go/deepseek-v4-flash, high)`. This records which provider, model, and effort level ran each persona so the next session knows what produced each result.
-
-**Example** (`.memory/session/refactor-auth-module.md`):
-
-```markdown
-## Status
-
-paused
-
-## Last Active
-
-2026-02-18
-
-## Current Task
-
-Refactor auth module into a separate package.
-
-## Active Todo
-
-.memory/todo/2026-02-18-refactor-auth-module.md
-
-## Log
-
-- `2026-02-18 14:02` **[user]** Asked to refactor the auth module into a separate package.
-- `2026-02-18 14:02` **[maestro (deepseek/deepseek-v4-flash, high)]** Dispatched architect to draft a refactor plan.
-- `2026-02-18 14:10` **[architect (anthropic/claude-opus-4, max)]** Returned a plan: extract auth into `pkg/auth`, update imports, add tests.
-- `2026-02-18 14:11` **[user]** Approved the plan but asked to skip tests for now.
-- `2026-02-18 14:11` **[maestro (deepseek/deepseek-v4-flash, high)]** Noted preference (skip tests). Dispatched coder with the approved plan.
-- `2026-02-18 14:25` **[coder (opencode-go/deepseek-v4-flash, high)]** Completed phase 1. 8 files changed. Phase 2 pending.
-- `2026-02-18 14:26` **[maestro (deepseek/deepseek-v4-flash, high)]** Session paused — user stepping away. Phase 2 remains.
-```
+**Actor values:** `user`, `agent`, or `subagent`. Include model details only when known and useful.
 
 **Schema notes:**
 
 - **Status** is `in-progress`, `paused`, or `done`.
-- **Active Todo** records the path to the current todo file (uses: `skills/task-tracking/SKILL.md`). When resuming a paused session, the Maestro must read this file and relay its unchecked items to the sub-agent so work picks up where it stopped. Omit the section entirely when no todo exists. Clear it when the todo is closed.
+- **Active Todo** records the current todo (uses: `skills/agent-todo/SKILL.md`): a file path, or the native tool's identifier when the host has one. When resuming a paused session, the agent reads the todo and relays its unchecked items to the sub-agent. Omit the section when no todo exists. Clear it when the todo closes.
 - **Log** is append-only within a session. Each entry is a single line.
 - **Keep entries concise.** Record only what matters for resuming: what the user requested, what the agent dispatched, what it delivered, and what it decided. Skip chatter, acknowledgements, and details the code or commit history already hold. The log is a trail, not a transcript.
 - When resuming a session, keep the existing log and continue appending.
-- When status is set to `done`, the file will be deleted at the next session start (step 2).
+- Completed files remain available until cleanup is requested.
 
 ## Guardrails
 
-- Never write from weak signals alone. Record explicit statements and corrections (strong and medium signals). Do not record implicit patterns until confirmed by a stronger signal. When recording observations about code, verify by reading the relevant files first — do not record raw claims.
-- Never leave a stale session file. If work is complete, set status to `done`. If the session ends mid-work, set status to `paused`. Either way the log must reflect the last thing that happened.
 - Never store sensitive data (credentials, tokens, secrets) in either memory file.
-- Never let sub-agents write directly to `.memory/` — except for to-do files managed through the task-tracking skill, review progress files under `.memory/reviews/`, and plan artifacts under `.memory/plan/`. Memory writes are Maestro's responsibility — sub-agents return output, Maestro decides what to remember.
+- Never let sub-agents write directly to `.memory/` — except for to-do files managed through the agent-todo skill and review progress files under `.memory/reviews/`. Memory writes are the agent's responsibility — sub-agents return output, the agent decides what to remember.
